@@ -1,0 +1,43 @@
+---
+# tasks file for nginx_install
+
+# 1. Conditionals & Facts
+- name: Check if the OS is Ubuntu
+  fail:
+    msg: "System is {{ ansible_distribution }}. This role requires Ubuntu."
+  when: ansible_distribution != 'Ubuntu'
+  tags: [always]
+
+# 2. Loops
+- name: Install required packages
+  apt:
+    name: "{{ item }}"
+    state: present
+    update_cache: yes
+  loop: "{{ nginx_packages }}"
+  tags: [install]
+
+# 3. Templates & Notify
+- name: Deploy Nginx Configuration
+  template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/sites-available/default
+  notify: restart_nginx
+  tags: [config]
+
+# 4. Using Vault & Variables
+- name: Create a dummy secure file (using Vault info)
+  copy:
+    content: "The certificate password is NOT displayed here, but the task used it."
+    dest: /var/www/html/vault_check.txt
+  when: cert_password is defined
+  tags: [security]
+
+# 5. Ensure a default landing page exists with correct web-server permissions
+- name: Ensure index.html exists
+  copy:
+    content: "<h1>Welcome to my DevSecOps Project</h1>"
+    dest: /var/www/html/index.html
+    owner: www-data
+    group: www-data
+    mode: '0644'
